@@ -42,8 +42,10 @@ export const HomePage = () => {
     if (!isFetching && tableDataFetch) setBills(tableDataFetch);
   }, [tableDataFetch, isFetching]);
 
+  // Completed bills stay visible in the dashboard, but are excluded from live balances.
+  const activeBills = useMemo(() => bills.filter((bill) => !bill.is_closed), [bills]);
   const settlementQueries = useQueries({
-    queries: bills.map((bill) => ({
+    queries: activeBills.map((bill) => ({
       queryKey: ["settlement", String(bill.id)],
       queryFn: async (): Promise<SettlementSummary> => {
         const response = await fetch(`http://127.0.0.1:8000/splitflow/${bill.id}/settlement`);
@@ -61,10 +63,6 @@ export const HomePage = () => {
     totals.totalToGive += Math.max(-balance, 0);
     return totals;
   }, { totalToReceive: 0, totalToGive: 0 }), [settlementQueries, accountId]);
-
-  const totals = useMemo(() => ({
-    active: bills.filter((bill) => !bill.is_closed).length,
-  }), [bills]);
 
   const handleAddBill = () => {
     if (!newBillName.trim()) return;
@@ -109,7 +107,7 @@ export const HomePage = () => {
     });
   };
 
-  const isLoadingReceivables = bills.length > 0 && settlementQueries.some((query) => query.isPending || query.isFetching);
+  const isLoadingTotals = activeBills.length > 0 && settlementQueries.some((query) => query.isPending || query.isFetching);
 
   return (
     <main className="min-h-screen bg-[#f6f8f7] text-slate-950">
@@ -129,18 +127,18 @@ export const HomePage = () => {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><WalletCards className="h-5 w-5" /></div>
             <p className="text-sm text-slate-500">Total to receive</p>
-            <p className="mt-1 text-2xl font-bold">{isLoadingReceivables ? <span className="text-base text-slate-400">Calculating…</span> : `$${totalToReceive.toFixed(2)}`}</p>
-            <p className="mt-1 text-xs text-slate-400">Your positive balances across all bills</p>
+            <p className="mt-1 text-2xl font-bold">{isLoadingTotals ? <span className="text-base text-slate-400">Calculating…</span> : `$${totalToReceive.toFixed(2)}`}</p>
+            <p className="mt-1 text-xs text-slate-400">Your positive balances across active bills</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-rose-50 text-rose-700"><HandCoins className="h-5 w-5" /></div>
             <p className="text-sm text-slate-500">Total to give</p>
-            <p className="mt-1 text-2xl font-bold">{isLoadingReceivables ? <span className="text-base text-slate-400">Calculating…</span> : `$${totalToGive.toFixed(2)}`}</p>
-            <p className="mt-1 text-xs text-slate-400">Your amounts owed across all bills</p>
+            <p className="mt-1 text-2xl font-bold">{isLoadingTotals ? <span className="text-base text-slate-400">Calculating…</span> : `$${totalToGive.toFixed(2)}`}</p>
+            <p className="mt-1 text-xs text-slate-400">Your amounts owed across active bills</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><ReceiptText className="h-5 w-5" /></div>
-            <p className="text-sm text-slate-500">Active bills</p><p className="mt-1 text-2xl font-bold">{totals.active}</p>
+            <p className="text-sm text-slate-500">Active bills</p><p className="mt-1 text-2xl font-bold">{activeBills.length}</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><ReceiptText className="h-5 w-5" /></div>
