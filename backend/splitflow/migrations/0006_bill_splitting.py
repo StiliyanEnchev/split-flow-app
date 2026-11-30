@@ -4,10 +4,28 @@ from django.db import migrations, models
 import django.db.models.deletion
 
 
+def remove_orphaned_bill_rows(apps, schema_editor):
+    """Remove legacy rows whose parent bill no longer exists.
+
+    Some SQLite databases accumulated orphaned bill entries before foreign-key
+    constraints were enforced. Cleaning those rows before the SQLite schema
+    rebuild prevents migration 0006 from failing its constraint check.
+    """
+    Bill = apps.get_model("splitflow", "Bill")
+    BillEntry = apps.get_model("splitflow", "BillEntry")
+    BillUser = apps.get_model("splitflow", "BillUser")
+
+    valid_bill_ids = Bill.objects.values_list("id", flat=True)
+
+    BillEntry.objects.exclude(bill_id__in=valid_bill_ids).delete()
+    BillUser.objects.exclude(bill_id__in=valid_bill_ids).delete()
+
+
 class Migration(migrations.Migration):
     dependencies = [("splitflow", "0005_bill_spend")]
 
     operations = [
+        migrations.RunPython(remove_orphaned_bill_rows, migrations.RunPython.noop),
         migrations.AlterField(
             model_name="billuser",
             name="bill",
