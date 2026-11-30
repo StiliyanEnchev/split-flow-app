@@ -15,17 +15,17 @@ def _split_entry(entry, participant_ids=None):
     if participant_ids:
         participants = list(Account.objects.filter(id__in=participant_ids))
     else:
-        participants = list(Account.objects.filter(billuser__bill=entry.bill).distinct())
+        participants = list(Account.objects.filter(id__in=entry.bill.members.values_list("user_id", flat=True)))
 
     if not participants:
         raise ValueError("At least one participant is required")
 
     participant_ids_set = {participant.id for participant in participants}
-    if not BillUser.objects.filter(bill=entry.bill, user_id__in=participant_ids_set).count() == len(participants):
+    member_count = BillUser.objects.filter(bill=entry.bill, user_id__in=participant_ids_set).count()
+    if member_count != len(participants):
         raise ValueError("Every participant must be a member of the bill")
 
-    cent = Decimal("0.01")
-    total_cents = int((entry.amount * 100).quantize(cent, rounding=ROUND_DOWN))
+    total_cents = int((entry.amount * 100).quantize(Decimal("0.01"), rounding=ROUND_DOWN))
     base, remainder = divmod(total_cents, len(participants))
     participants.sort(key=lambda participant: participant.id)
 
@@ -71,7 +71,6 @@ def bill_entry_create(request, bill_id):
     account = Account.objects.filter(id=request.data.get("account_id")).first()
     if not account:
         return JsonResponse({"error": "Account not found"}, status=400)
-
     if not BillUser.objects.filter(bill=bill, user=account).exists():
         return JsonResponse({"error": "You are not a member of this bill"}, status=403)
 
@@ -106,6 +105,8 @@ def bill_entry_edit(request, entry_id):
         entry = serializer.save()
         if "participant_ids" in request.data:
             _split_entry(entry, request.data.get("participant_ids") or None)
+        elif not entry.splits.exists():
+            _split_entry(entry)
     return JsonResponse(BillEntrySerializer(entry).data)
 
 
@@ -114,11 +115,9 @@ def bill_entry_delete(request, entry_id):
     entry = BillEntry.objects.filter(pk=entry_id).first()
     if not entry:
         return JsonResponse({"error": "Entry not found"}, status=404)
-
     account_id = request.data.get("account_id")
     if entry.user_id != int(account_id or 0):
         return JsonResponse({"detail": "Not allowed."}, status=403)
-
     entry.delete()
     return JsonResponse({"message": "Bill entry deleted successfully"}, status=204)
 
@@ -140,13 +139,10 @@ def add_members(request, bill_id):
     bill = Bill.objects.filter(pk=bill_id).first()
     if not bill:
         return JsonResponse({"error": "Bill not found"}, status=404)
-
     account_ids = request.data.get("account_ids", [])
     if not isinstance(account_ids, list):
         return JsonResponse({"error": "account_ids must be a list"}, status=400)
-
-    accounts = Account.objects.filter(id__in=account_ids)
-    for account in accounts:
+    for account in Account.objects.filter(id__in=account_ids):
         BillUser.objects.get_or_create(bill=bill, user=account)
     return JsonResponse(BillSerializer(bill).data)
 
@@ -160,7 +156,7 @@ def settlement(request, bill_id):
     balances = {member.user_id: Decimal("0.00") for member in bill.members.select_related("user")}
     names = {member.user_id: member.user.username for member in bill.members.select_related("user")}
 
-    for entry in bill.entries.select_related("user").prefetch_related("splits__user"):
+    for entry in bill.entries.select_related("user").prefetch_related("splits"):
         balances[entry.user_id] = balances.get(entry.user_id, Decimal("0.00")) + entry.amount
         for split in entry.splits.all():
             balances[split.user_id] = balances.get(split.user_id, Decimal("0.00")) - split.amount
@@ -169,19 +165,17 @@ def settlement(request, bill_id):
     creditors = []
     for account_id, balance in balances.items():
         if balance < 0:
-            debtors.append({"account_id": account_id, "username": names.get(account_id, ""), "amount": -balance})
+            debtors.append({"account_id": account_id, "username": names[account_id], "amount": -balance})
         elif balance > 0:
-            creditors.append({"account_id": account_id, "username": names.get(account_id, ""), "amount": balance})
+            creditors.append({"account_id": account_id, "username": names[account_id], "amount": balance})
 
     transfers = []
     i = j = 0
     while i < len(debtors) and j < len(creditors):
         payment = min(debtors[i]["amount"], creditors[j]["amount"])
         transfers.append({
-            "from_account_id": debtors[i]["account_id"],
-            "from": debtors[i]["username"],
-            "to_account_id": creditors[j]["account_id"],
-            "to": creditors[j]["username"],
+            "from_account_id": debtors[i]["account_id"], "from": debtors[i]["username"],
+            "to_account_id": creditors[j]["account_id"], "to": creditors[j]["username"],
             "amount": f"{payment:.2f}",
         })
         debtors[i]["amount"] -= payment
@@ -193,10 +187,8 @@ def settlement(request, bill_id):
 
     return JsonResponse({
         "total": str(bill.spend),
-        "balances": [
-            {"account_id": account_id, "username": names[account_id], "balance": f"{balance:.2f}"}
-            for account_id, balance in sorted(balances.items(), key=lambda item: item[1])
-        ],
+        "balances": [{"account_id": account_id, "username": names[account_id], "balance": f"{balance:.2f}"}
+                     for account_id, balance in sorted(balances.items(), key=lambda item: item[1])],
         "settlements": transfers,
     })
 
