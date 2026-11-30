@@ -4,6 +4,8 @@ SplitFlow is a full-stack expense-sharing application built with Django REST Fra
 
 ## Screenshots
 
+<div align="center">
+
 ### Welcome page
 
 <img width="900" alt="SplitFlow welcome page with login and sign-up options" src="https://github.com/user-attachments/assets/dc471304-f8cf-4e04-aabe-3ffe48b7c6b5" />
@@ -24,9 +26,7 @@ SplitFlow is a full-stack expense-sharing application built with Django REST Fra
 |:---:|:---:|
 | <img width="320" alt="Expense form for updating a shared expense" src="https://github.com/user-attachments/assets/619795ff-c3b9-4971-ae2d-7ea434bb7529" /> | <img width="320" alt="Deleted bill card with restore action" src="https://github.com/user-attachments/assets/c42de11a-3ec0-47df-bf52-c51a843015ec" /> |
 
-| Bill interface | Expense and bill view |
-|:---:|:---:|
-| <img width="320" alt="SplitFlow expense and bill interface" src="https://github.com/user-attachments/assets/56331f71-ec8d-43e0-ae57-239013e55af5" /> | <img width="320" alt="SplitFlow expense and bill interface" src="https://github.com/user-attachments/assets/619795ff-c3b9-4971-ae2d-7ea434bb7529" /> |
+</div>
 
 ## Tech stack
 
