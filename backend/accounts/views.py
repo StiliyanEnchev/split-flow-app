@@ -1,62 +1,47 @@
-# accounts/views.py
 from django.http import JsonResponse, HttpResponse
 from rest_framework.decorators import api_view
 from rest_framework import status
+from django.contrib.auth.hashers import make_password, check_password
+
 from .models import Account
 from .serializers import AccountSerializer
-from django.contrib.auth.hashers import make_password, check_password
+
 
 def home(request):
     return HttpResponse("Backend running")
 
-# Get all accounts
-@api_view(['GET'])
-def account_list(request):
-    if request.method == 'GET':
-        accounts = Account.objects.all()
-        serializer = AccountSerializer(accounts, many=True)
-        return JsonResponse(serializer.data, safe=False)
 
-@api_view(['POST'])
+@api_view(["GET"])
+def account_list(request):
+    return JsonResponse(AccountSerializer(Account.objects.all(), many=True).data, safe=False)
+
+
+@api_view(["POST"])
 def account_create(request):
     data = request.data.copy()
-
-    if "password" in data:
-        data['password'] = make_password(data['password'])
-        request.data['password'] = data['password']
-    serializer = AccountSerializer(data=request.data)
-
+    data["password"] = make_password(data.get("password", ""))
+    serializer = AccountSerializer(data=data)
     if serializer.is_valid():
-        serializer.save()
-        return JsonResponse(serializer.data, status=status.HTTP_201_CREATED)
-    return JsonResponse(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        account = serializer.save()
+        return JsonResponse({"id": account.id, "username": account.username, "email": account.email}, status=201)
+    return JsonResponse(serializer.errors, status=400)
 
 
-# Get one account by ID
-@api_view(['GET'])
+@api_view(["GET"])
 def account_detail(request, pk):
-    try:
-        account = Account.objects.get(pk=pk)
-    except Account.DoesNotExist:
-        return JsonResponse({'error': 'Account not found'}, status=404)
+    account = Account.objects.filter(pk=pk).first()
+    if not account:
+        return JsonResponse({"error": "Account not found"}, status=404)
+    return JsonResponse(AccountSerializer(account).data)
 
-    serializer = AccountSerializer(account)
-    return JsonResponse(serializer.data)
 
-@api_view(['POST'])
+@api_view(["POST"])
 def account_login(request):
+    email = request.data.get("email")
     password = request.data.get("password")
-    email = request.data.get('email')
-
     if not email or not password:
-        return JsonResponse({"error": "Email and password are required."}, status=status.HTTP_400_BAD_REQUEST)
-
-    try:
-        account = Account.objects.get(email=email)
-    except Account.DoesNotExist:
-        return JsonResponse({"error": "Login failed. No such account exist."}, status=status.HTTP_401_UNAUTHORIZED)
-
-    if check_password(password, account.password):
-        return JsonResponse({"message": "Login successful", "user_id": account.id}, status=status.HTTP_200_OK)
-    else:
-        return JsonResponse({"error": "Invalid email or password"}, status=status.HTTP_401_UNAUTHORIZED)
+        return JsonResponse({"error": "Email and password are required."}, status=400)
+    account = Account.objects.filter(email=email).first()
+    if not account or not check_password(password, account.password):
+        return JsonResponse({"error": "Invalid email or password"}, status=401)
+    return JsonResponse({"message": "Login successful", "user_id": account.id, "username": account.username, "email": account.email})
