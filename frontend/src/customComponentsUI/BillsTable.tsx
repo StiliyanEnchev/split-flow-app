@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CalendarDays, MapPin, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { CalendarDays, CheckCircle2, MapPin, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 
 export type Bill = {
   id: number;
@@ -20,9 +20,10 @@ type BillsTableProps = {
   onAddBill: () => void;
   onDeleteBills: (ids: string[]) => void;
   onEditBill: (billId: string) => void;
+  onToggleDone: (bill: Bill) => void;
 };
 
-export const BillsTable = ({ bills, onAddBill, onDeleteBills, onEditBill }: BillsTableProps) => {
+export const BillsTable = ({ bills, onAddBill, onDeleteBills, onEditBill, onToggleDone }: BillsTableProps) => {
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const filteredBills = bills.filter((bill) =>
@@ -54,19 +55,22 @@ export const BillsTable = ({ bills, onAddBill, onDeleteBills, onEditBill }: Bill
           {filteredBills.map((bill) => {
             const selected = selectedIds.includes(String(bill.id));
             return (
-              <article key={bill.id} className={`group relative rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg ${selected ? "ring-2 ring-emerald-500" : "border-slate-200"}`}>
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <input aria-label={`Select ${bill.title}`} type="checkbox" checked={selected} onChange={() => toggleSelection(String(bill.id))} className="mt-1 size-4 accent-emerald-600" />
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${bill.is_closed ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{bill.is_closed ? "Closed" : "Active"}</span>
+              <article key={bill.id} className={`group rounded-2xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg ${selected ? "ring-2 ring-emerald-500" : "border-slate-200"}`}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <input aria-label={`Select ${bill.title}`} type="checkbox" checked={selected} onChange={() => toggleSelection(String(bill.id))} className="size-4 accent-emerald-600" />
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${bill.is_closed ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{bill.is_closed ? "Done · Inactive" : "Active"}</span>
                 </div>
-                <Link to={`/bills/${bill.id}`} className="block focus:outline-none">
+                <Link to={`/bills/${bill.id}`} className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                   <h3 className="truncate text-lg font-bold group-hover:text-emerald-700">{bill.title}</h3>
                   <div className="mt-2 flex items-center gap-1.5 text-sm text-slate-500"><MapPin className="h-4 w-4" /><span className="truncate">{bill.location || "No location"}</span></div>
                   <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-4">
                     <div><p className="text-xs font-medium uppercase tracking-wide text-slate-400">Shared spend</p><p className="mt-1 text-xl font-bold">${Number(bill.spend || 0).toFixed(2)}</p></div>
-                    <div className="text-right"><div className="flex items-center justify-end gap-1 text-sm text-slate-500"><Users className="h-4 w-4" /><span>View</span></div><div className="mt-1 flex items-center gap-1 text-xs text-slate-400"><CalendarDays className="h-3.5 w-3.5" />{bill.created_on}</div></div>
+                    <div className="text-right"><p className="text-sm text-slate-500">Open bill</p><div className="mt-1 flex items-center justify-end gap-1 text-xs text-slate-400"><CalendarDays className="h-3.5 w-3.5" />{bill.created_on}</div></div>
                   </div>
                 </Link>
+                <Button variant="outline" size="sm" className={`mt-4 w-full ${bill.is_closed ? "border-blue-200 text-blue-700 hover:bg-blue-50" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"}`} onClick={() => onToggleDone(bill)}>
+                  {bill.is_closed ? <><RotateCcw className="h-4 w-4" />Reopen bill</> : <><CheckCircle2 className="h-4 w-4" />Mark as done</>}
+                </Button>
               </article>
             );
           })}
