@@ -1,15 +1,10 @@
 import "./HomePage.css";
 import { Bill, BillsTable } from "./BillsTable";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useCreateNewBill } from "@/services/useCreateNewBill";
 import { useDispatch, useSelector } from "react-redux";
 import { useFetchTableData } from "@/services/useFetchTableData";
@@ -17,150 +12,131 @@ import { useDeleteBill } from "@/services/useDeleteBill";
 import { setSelectedRowIds } from "@/store/TableData";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEditBill } from "@/services/useEditBill";
+import { Loader2, Plus, ReceiptText, WalletCards } from "lucide-react";
 
 export const HomePage = () => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
-
   const { tableData } = useSelector((state: any) => state.tableDataSlice);
   const accountId = useSelector((state: any) => state.authSlice.userId);
 
   const [bills, setBills] = useState<Bill[]>(tableData);
-
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newBillName, setNewBillName] = useState("");
   const [newLocation, setNewLocation] = useState("");
-
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingBillId, setEditingBillId] = useState<string | null>(null);
   const [editBillName, setEditBillName] = useState("");
   const [editLocation, setEditLocation] = useState("");
 
-  const { mutate: createBill } = useCreateNewBill();
+  const { mutate: createBill, isPending: isCreating } = useCreateNewBill();
   const { mutate: deleteBill } = useDeleteBill(accountId);
   const { data: tableDataFetch, isFetching } = useFetchTableData(accountId);
-  const { mutate: editBill } = useEditBill();
+  const { mutate: editBill, isPending: isEditing } = useEditBill();
+
+  useEffect(() => {
+    if (!isFetching && tableDataFetch) setBills(tableDataFetch);
+  }, [tableDataFetch, isFetching]);
+
+  const totals = useMemo(() => ({
+    spent: bills.reduce((sum, bill) => sum + Number(bill.spend || 0), 0),
+    active: bills.filter((bill) => !bill.is_closed).length,
+  }), [bills]);
 
   const handleAddBill = () => {
-    if (!newBillName) return;
-    createBill(
-      {
-        title: newBillName,
-        location: newLocation || "Unknown",
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: ["tableData", accountId],
-          });
-          setNewBillName("");
-          setNewLocation("");
-          setIsAddOpen(false);
-        },
-      }
-    );
-  };
-
-  const handleDeleteBills = (ids: string[]) => {
-    dispatch(setSelectedRowIds({ rowIds: ids }));
-    deleteBill(undefined, {
-      onSettled: () => {
-        dispatch(setSelectedRowIds({ rowIds: [] }));
+    if (!newBillName.trim()) return;
+    createBill({ title: newBillName.trim(), location: newLocation.trim() || "Unknown" }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["tableData", accountId] });
+        setNewBillName("");
+        setNewLocation("");
+        setIsAddOpen(false);
       },
     });
   };
 
-  const handleOpenEditModal = (billId: string) => {
-    const billToEdit = bills.find((b) => b.id.toString() === billId);
-    if (!billToEdit) return;
+  const handleDeleteBills = (ids: string[]) => {
+    dispatch(setSelectedRowIds({ rowIds: ids }));
+    deleteBill(undefined, { onSettled: () => dispatch(setSelectedRowIds({ rowIds: [] })) });
+  };
 
-    setEditingBillId(billToEdit.id.toString());
-    setEditBillName(billToEdit.title);
-    setEditLocation(billToEdit.location);
+  const handleOpenEditModal = (billId: string) => {
+    const bill = bills.find((item) => item.id.toString() === billId);
+    if (!bill) return;
+    setEditingBillId(billId);
+    setEditBillName(bill.title);
+    setEditLocation(bill.location);
     setIsEditOpen(true);
   };
 
   const handleSaveEdit = () => {
-    if (!editingBillId || !editBillName) return;
-
-    editBill(
-      {
-        bill_id: editingBillId,
-        title: editBillName,
-        location: editLocation || "Unknown",
+    if (!editingBillId || !editBillName.trim()) return;
+    editBill({ bill_id: editingBillId, title: editBillName.trim(), location: editLocation.trim() || "Unknown" }, {
+      onSuccess: () => {
+        setIsEditOpen(false);
+        setEditingBillId(null);
+        queryClient.invalidateQueries({ queryKey: ["tableData", accountId] });
       },
-      {
-        onSuccess: () => {
-          setIsEditOpen(false);
-          setEditingBillId(null);
-        },
-      }
-    );
+    });
   };
 
-  useEffect(() => {
-    if (!isFetching && tableDataFetch) {
-      setBills(tableDataFetch);
-    }
-  }, [tableDataFetch, isFetching]);
-
   return (
-    <>
-      <div style={{ minHeight: "100vh", backgroundColor: "white" }}>
-        <div className="welcome-message">
-          Welcome to <strong>SplitFlow</strong>
-        </div>
+    <main className="min-h-screen bg-[#f6f8f7] text-slate-950">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mb-2 text-sm font-semibold text-emerald-700">Your dashboard</p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Welcome back</h1>
+            <p className="mt-2 text-sm text-slate-500">Keep shared costs simple and everyone in the loop.</p>
+          </div>
+          <Button size="lg" className="bg-emerald-600 shadow-lg shadow-emerald-600/15 hover:bg-emerald-700" onClick={() => setIsAddOpen(true)}>
+            <Plus className="h-5 w-5" /> New bill
+          </Button>
+        </header>
 
-        <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Add new bill to your dashboard</DialogTitle>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <Input
-                placeholder="Bill name"
-                value={newBillName}
-                onChange={(e) => setNewBillName(e.target.value)}
-              />
-              <Input
-                placeholder="Location"
-                value={newLocation}
-                onChange={(e) => setNewLocation(e.target.value)}
-              />
-              <Button onClick={handleAddBill}>Add bill</Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <section className="mb-8 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><WalletCards className="h-5 w-5" /></div>
+            <p className="text-sm text-slate-500">Total shared spend</p><p className="mt-1 text-2xl font-bold">${totals.spent.toFixed(2)}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><ReceiptText className="h-5 w-5" /></div>
+            <p className="text-sm text-slate-500">Active bills</p><p className="mt-1 text-2xl font-bold">{totals.active}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><ReceiptText className="h-5 w-5" /></div>
+            <p className="text-sm text-slate-500">All bills</p><p className="mt-1 text-2xl font-bold">{bills.length}</p>
+          </div>
+        </section>
 
-        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Edit bill</DialogTitle>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <Input
-                placeholder="Bill name"
-                value={editBillName}
-                onChange={(e) => setEditBillName(e.target.value)}
-              />
-              <Input
-                placeholder="Location"
-                value={editLocation}
-                onChange={(e) => setEditLocation(e.target.value)}
-              />
-              <Button onClick={handleSaveEdit}>Save changes</Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-        <div className="bills-table">
-          <BillsTable
-            bills={bills}
-            onAddBill={() => setIsAddOpen(true)}
-            onDeleteBills={handleDeleteBills}
-            onEditBill={handleOpenEditModal}
-          />
-        </div>
+        {isFetching ? (
+          <div className="flex h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white"><Loader2 className="h-8 w-8 animate-spin text-emerald-600" /></div>
+        ) : (
+          <BillsTable bills={bills} onAddBill={() => setIsAddOpen(true)} onDeleteBills={handleDeleteBills} onEditBill={handleOpenEditModal} />
+        )}
       </div>
-    </>
+
+      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Create a new bill</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2"><Label htmlFor="bill-name">Bill name</Label><Input id="bill-name" placeholder="Weekend trip" value={newBillName} onChange={(e) => setNewBillName(e.target.value)} /></div>
+            <div className="space-y-2"><Label htmlFor="bill-location">Location <span className="text-slate-400">(optional)</span></Label><Input id="bill-location" placeholder="Barcelona" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} /></div>
+            <Button className="w-full bg-emerald-600 hover:bg-emerald-700" onClick={handleAddBill} disabled={!newBillName.trim() || isCreating}>{isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Create bill</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Edit bill</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2"><Label htmlFor="edit-bill-name">Bill name</Label><Input id="edit-bill-name" value={editBillName} onChange={(e) => setEditBillName(e.target.value)} /></div>
+            <div className="space-y-2"><Label htmlFor="edit-bill-location">Location</Label><Input id="edit-bill-location" value={editLocation} onChange={(e) => setEditLocation(e.target.value)} /></div>
+            <Button className="w-full" onClick={handleSaveEdit} disabled={!editBillName.trim() || isEditing}>{isEditing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save changes</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </main>
   );
 };
