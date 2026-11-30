@@ -22,9 +22,7 @@ def _split_entry(entry, participant_ids=None):
         raise ValueError("At least one participant is required")
 
     participant_ids_set = {participant.id for participant in participants}
-    member_count = BillUser.objects.filter(
-        bill=entry.bill, user_id__in=participant_ids_set, is_deleted=False
-    ).count()
+    member_count = BillUser.objects.filter(bill=entry.bill, user_id__in=participant_ids_set, is_deleted=False).count()
     if member_count != len(participants):
         raise ValueError("Every participant must be a member of the bill")
 
@@ -152,11 +150,7 @@ def add_members(request, bill_id):
     if not isinstance(account_ids, list):
         return JsonResponse({"error": "account_ids must be a list"}, status=400)
     for account in Account.objects.filter(id__in=account_ids):
-        BillUser.objects.update_or_create(
-            bill=bill,
-            user=account,
-            defaults={"is_deleted": False, "deleted_on": None},
-        )
+        BillUser.objects.update_or_create(bill=bill, user=account, defaults={"is_deleted": False, "deleted_on": None})
     return JsonResponse(BillSerializer(bill).data)
 
 
@@ -210,21 +204,13 @@ def settlement(request, bill_id):
 @api_view(["POST"])
 def leave_bills(request, account_id):
     bill_ids = request.data.get("bill_ids", [])
-    updated = BillUser.objects.filter(
-        user_id=account_id,
-        bill_id__in=bill_ids,
-        is_deleted=False,
-    ).update(is_deleted=True, deleted_on=timezone.now())
+    updated = BillUser.objects.filter(user_id=account_id, bill_id__in=bill_ids, is_deleted=False).update(is_deleted=True, deleted_on=timezone.now())
     return JsonResponse({"detail": f"Moved {updated} bills to deleted"})
 
 
 @api_view(["POST"])
 def restore_bill(request, account_id, bill_id):
-    membership = BillUser.objects.filter(
-        user_id=account_id,
-        bill_id=bill_id,
-        is_deleted=True,
-    ).first()
+    membership = BillUser.objects.filter(user_id=account_id, bill_id=bill_id, is_deleted=True).first()
     if not membership:
         return JsonResponse({"error": "Deleted bill not found"}, status=404)
     membership.is_deleted = False

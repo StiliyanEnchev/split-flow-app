@@ -38,10 +38,7 @@ class BillUser(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=("bill", "user"),
-                name="unique_bill_member",
-            ),
+            models.UniqueConstraint(fields=("bill", "user"), name="unique_bill_member"),
         ]
 
 
