@@ -82,9 +82,7 @@ export const HomePage = () => {
   const handleDeleteBills = (ids: string[]) => {
     dispatch(setSelectedRowIds({ rowIds: ids }));
     deleteBill(undefined, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["deletedBills", accountId] });
-      },
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: ["deletedBills", accountId] }),
       onSettled: () => dispatch(setSelectedRowIds({ rowIds: [] })),
     });
   };
@@ -161,11 +159,9 @@ export const HomePage = () => {
         )}
 
         <section className="mt-10">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold">Deleted bills</h2>
-              <p class="text-sm text-slate-500">Bills moved out of your dashboard can be restored here.</p>
-            </div>
+          <div className="mb-4">
+            <h2 className="text-xl font-bold">Deleted bills</h2>
+            <p className="text-sm text-slate-500">Bills moved out of your dashboard can be restored here.</p>
           </div>
 
           {isFetchingDeleted ? (
@@ -181,7 +177,8 @@ export const HomePage = () => {
                   <h3 className="truncate text-lg font-bold">{bill.title}</h3>
                   <p className="mt-1 text-sm text-slate-500">{bill.location || "No location"}</p>
                   <Button variant="outline" className="mt-4 w-full border-emerald-200 text-emerald-700 hover:bg-emerald-50" onClick={() => restoreBill.mutate(bill.id)} disabled={restoreBill.isPending}>
-                    <RotateCcw className="h-4 w-4" /> Restore bill
+                    {restoreBill.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+                    Restore bill
                   </Button>
                 </article>
               ))}
