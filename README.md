@@ -1,31 +1,104 @@
 # SplitFlow
 
-SplitFlow is a Django REST and React application for sharing expenses. It supports bills, members, per-expense participant selection, equal-cent splitting, and a minimal list of settlements.
+SplitFlow is a full-stack expense-sharing application built with Django REST Framework and React. It supports bills, shared expenses, member balances, and settlement suggestions.
+
+## Tech stack
+
+- React 19, Vite, TypeScript, Redux Toolkit, TanStack Query, Tailwind CSS
+- Django 5 and Django REST Framework
+- SQLite for local development
+- Docker Compose
 
 ## Features
 
 - Account signup and login
-- Create and manage bills
-- Add bill members
-- Record expenses and choose who shares each expense
-- Equal splitting, with remainder cents distributed deterministically
-- Final balances and simplified one-to-one settlement suggestions
-- Bill and entry editing/deletion
+- Create, edit, close/reopen, delete, and restore bills
+- Add and manage bill members
+- Add, edit, and delete expenses
+- Select which members participate in an expense
+- Equal-cent splitting with deterministic remainder distribution
+- Bill balances and simplified settlement suggestions
+- Dashboard totals and bill search
 
-## Development
+## Prerequisites
 
-### Backend
+### Local setup
+
+- Python 3.12 or newer
+- Node.js 20 or newer
+- npm
+
+### Docker setup
+
+- Docker
+- Docker Compose
+
+## Project structure
+
+```text
+backend/   Django REST API and SQLite database
+frontend/  React and Vite application
+```
+
+## Environment configuration
+
+The backend loads `backend/.env` when it is present.
+
+For local development, this file is optional. To override the defaults, create `backend/.env`:
+
+```dotenv
+DEBUG=True
+SECRET_KEY=replace-with-a-long-random-secret
+```
+
+Django uses a development-only fallback secret while `DEBUG=True`. Set a real `SECRET_KEY` before deploying.
+
+## Run locally
+
+Open two terminals from the repository root.
+
+### 1. Start the backend
 
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver 0.0.0.0:8000
 ```
 
-### Frontend
+Activate the virtual environment:
+
+```bash
+# macOS/Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# Windows Command Prompt
+.venv\Scripts\activate.bat
+```
+
+Install dependencies and migrate the database:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver 127.0.0.1:8000
+```
+
+The API will run at `http://127.0.0.1:8000`.
+
+Useful backend commands:
+
+```bash
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py createsuperuser
+```
+
+### 2. Start the frontend
+
+In a second terminal:
 
 ```bash
 cd frontend
@@ -33,10 +106,109 @@ npm install
 npm run dev
 ```
 
-The frontend runs at `http://localhost:5000` and the API at `http://localhost:8000`.
+The frontend will run at `http://localhost:5000`.
 
-## Docker
+Keep the backend running at `http://127.0.0.1:8000`, since the frontend API requests use that address.
+
+## Run with Docker Compose
+
+From the repository root:
 
 ```bash
 docker compose up --build
 ```
+
+In a second terminal, apply migrations:
+
+```bash
+docker compose exec backend python manage.py migrate
+```
+
+Stop the containers:
+
+```bash
+docker compose down
+```
+
+Open:
+
+- Frontend: `http://localhost:5000`
+- API: `http://localhost:8000`
+- Django admin: `http://localhost:8000/admin/`
+
+## First use
+
+1. Open `http://localhost:5000`.
+2. Create an account or log in.
+3. Create a bill.
+4. Open the bill and add members if needed.
+5. Add expenses and choose who shares each expense.
+6. Review balances and settlement suggestions.
+
+## Database migrations
+
+Whenever you pull Django model changes:
+
+```bash
+cd backend
+python manage.py migrate
+```
+
+Verify whether model changes need migrations:
+
+```bash
+python manage.py makemigrations --check --dry-run
+```
+
+## Frontend build
+
+```bash
+cd frontend
+npm run build
+npm run preview
+```
+
+## Troubleshooting
+
+### Migration error
+
+```bash
+cd backend
+python manage.py migrate
+python manage.py check
+```
+
+### Frontend cannot reach the API
+
+Confirm that:
+
+- Django is running at `http://127.0.0.1:8000`
+- Vite is running at `http://localhost:5000`
+- CORS allows `http://localhost:5000` and `http://127.0.0.1:5000`
+
+### Port already in use
+
+Stop the process using that port, or update the frontend port in `frontend/vite.config.ts`.
+
+### Changes do not appear after pulling
+
+```bash
+cd backend
+python manage.py migrate
+
+cd ../frontend
+npm install
+npm run dev
+```
+
+## Main API routes
+
+- `POST /splitflow/create-bill`
+- `GET /splitflow/<account_id>/bills-by-user`
+- `GET /splitflow/<bill_id>/bill-details`
+- `PATCH /splitflow/<bill_id>/bill-edit`
+- `POST /splitflow/<account_id>/bill-leave`
+- `GET /splitflow/<account_id>/bills-deleted`
+- `POST /splitflow/<account_id>/<bill_id>/bill-restore`
+- `POST /splitflow/<bill_id>/bills/entries`
+- `GET /splitflow/<bill_id>/settlement`
