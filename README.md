@@ -2,39 +2,11 @@
 
 SplitFlow is a full-stack expense-sharing application built with Django REST Framework and React. It supports bills, shared expenses, member balances, and settlement suggestions.
 
-## Screenshots
+## Screenshot
 
 ### Welcome page
 
-<img width="1907" height="909" alt="SplitFlow welcome page with login and sign-up options" src="https://github.com/user-attachments/assets/dc471304-f8cf-4e04-aabe-3ffe48b7c6b5" />
-
-### Login
-
-<img width="497" height="507" alt="SplitFlow login form" src="https://github.com/user-attachments/assets/db48c2d2-9ad1-4f06-978b-2b7658135b96" />
-
-### Deleted bills
-
-<img width="544" height="388" alt="Deleted bills with a restore option" src="https://github.com/user-attachments/assets/e177b92f-a5b8-4807-be15-e3d72c3412ee" />
-
-### Bills and dashboard
-
-<img width="1483" height="366" alt="SplitFlow bills dashboard screenshot" src="https://github.com/user-attachments/assets/7156d8b9-b808-44e3-9b8f-3ac3bae4fdba" />
-
-<img width="1478" height="417" alt="SplitFlow dashboard screenshot" src="https://github.com/user-attachments/assets/347b5972-b16c-424e-bdc1-065ee14acb0a" />
-
-### Expense editing
-
-<img width="653" height="479" alt="Edit expense form with description, amount, and split participants" src="https://github.com/user-attachments/assets/d1249103-2bad-46a5-be8c-a5245f9737e9" />
-
-<img width="653" height="479" alt="Expense form for updating a shared expense" src="https://github.com/user-attachments/assets/619795ff-c3b9-4971-ae2d-7ea434bb7529" />
-
-### Bill details and restore view
-
-<img width="544" height="388" alt="Deleted bill card with restore action" src="https://github.com/user-attachments/assets/c42de11a-3ec0-47df-bf52-c51a843015ec" />
-
-<img width="1050" height="539" alt="SplitFlow bill details screen" src="https://github.com/user-attachments/assets/97e75221-c9c8-4231-91e4-2facce6c7216" />
-
-<img width="655" height="476" alt="SplitFlow expense and bill interface" src="https://github.com/user-attachments/assets/56331f71-ec8d-43e0-ae57-239013e55af5" />
+<img width="900" alt="SplitFlow welcome page with login and sign-up options" src="https://github.com/user-attachments/assets/dc471304-f8cf-4e04-aabe-3ffe48b7c6b5" />
 
 ## Tech stack
 
