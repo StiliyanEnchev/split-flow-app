@@ -12,7 +12,7 @@ import { useDeleteBill } from "@/services/useDeleteBill";
 import { setSelectedRowIds } from "@/store/TableData";
 import { useQueryClient, useQueries } from "@tanstack/react-query";
 import { useEditBill } from "@/services/useEditBill";
-import { Loader2, Plus, ReceiptText, WalletCards } from "lucide-react";
+import { HandCoins, Loader2, Plus, ReceiptText, WalletCards } from "lucide-react";
 
 type SettlementSummary = {
   balances: Array<{ account_id: number; balance: string }>;
@@ -54,11 +54,13 @@ export const HomePage = () => {
     })),
   });
 
-  const totalToReceive = useMemo(() => settlementQueries.reduce((total, query) => {
+  const { totalToReceive, totalToGive } = useMemo(() => settlementQueries.reduce((totals, query) => {
     const myBalance = query.data?.balances.find((balance) => balance.account_id === accountId);
     const balance = Number(myBalance?.balance ?? 0);
-    return total + Math.max(balance, 0);
-  }, 0), [settlementQueries, accountId]);
+    totals.totalToReceive += Math.max(balance, 0);
+    totals.totalToGive += Math.max(-balance, 0);
+    return totals;
+  }, { totalToReceive: 0, totalToGive: 0 }), [settlementQueries, accountId]);
 
   const totals = useMemo(() => ({
     active: bills.filter((bill) => !bill.is_closed).length,
@@ -123,12 +125,18 @@ export const HomePage = () => {
           </Button>
         </header>
 
-        <section className="mb-8 grid gap-4 sm:grid-cols-3">
+        <section className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><WalletCards className="h-5 w-5" /></div>
             <p className="text-sm text-slate-500">Total to receive</p>
             <p className="mt-1 text-2xl font-bold">{isLoadingReceivables ? <span className="text-base text-slate-400">Calculating…</span> : `$${totalToReceive.toFixed(2)}`}</p>
             <p className="mt-1 text-xs text-slate-400">Your positive balances across all bills</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-rose-50 text-rose-700"><HandCoins className="h-5 w-5" /></div>
+            <p className="text-sm text-slate-500">Total to give</p>
+            <p className="mt-1 text-2xl font-bold">{isLoadingReceivables ? <span className="text-base text-slate-400">Calculating…</span> : `$${totalToGive.toFixed(2)}`}</p>
+            <p className="mt-1 text-xs text-slate-400">Your amounts owed across all bills</p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><ReceiptText className="h-5 w-5" /></div>
