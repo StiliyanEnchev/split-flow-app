@@ -35,7 +35,12 @@ class BillUser(models.Model):
     joined_on = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("bill", "user")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("bill", "user"),
+                name="unique_bill_member",
+            ),
+        ]
 
 
 class BillEntrySplit(models.Model):
