@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+
 export type BillEntry = {
   id: number;
   notes: string;
@@ -32,7 +34,6 @@ export async function fetchBillDetails(billId: string): Promise<BillDetail> {
 }
 
 export function useFetchBillDetails(billId: string) {
-  const { useQuery } = require("@tanstack/react-query") as typeof import("@tanstack/react-query");
   return useQuery({
     queryKey: ["billDetails", billId],
     queryFn: () => fetchBillDetails(billId),
