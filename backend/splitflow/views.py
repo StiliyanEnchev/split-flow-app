@@ -2,7 +2,7 @@ from decimal import Decimal, ROUND_DOWN
 
 from django.db import transaction
 from django.http import JsonResponse
-from rest_framework import status
+from django.utils import timezone
 from rest_framework.decorators import api_view
 
 from accounts.models import Account
@@ -15,13 +15,14 @@ def _split_entry(entry, participant_ids=None):
     if participant_ids:
         participants = list(Account.objects.filter(id__in=participant_ids))
     else:
-        participants = list(Account.objects.filter(id__in=entry.bill.members.values_list("user_id", flat=True)))
+        participant_ids = entry.bill.members.filter(is_deleted=False).values_list("user_id", flat=True)
+        participants = list(Account.objects.filter(id__in=participant_ids))
 
     if not participants:
         raise ValueError("At least one participant is required")
 
     participant_ids_set = {participant.id for participant in participants}
-    member_count = BillUser.objects.filter(bill=entry.bill, user_id__in=participant_ids_set).count()
+    member_count = BillUser.objects.filter(bill=entry.bill, user_id__in=participant_ids_set, is_deleted=False).count()
     if member_count != len(participants):
         raise ValueError("Every participant must be a member of the bill")
 
@@ -50,7 +51,13 @@ def bill_list_create(request):
 
 @api_view(["GET"])
 def bills_by_user(request, account_id):
-    bills = Bill.objects.filter(members__user_id=account_id).distinct()
+    bills = Bill.objects.filter(members__user_id=account_id, members__is_deleted=False).distinct()
+    return JsonResponse(UserJoinedBillSerializer(bills, many=True).data, safe=False)
+
+
+@api_view(["GET"])
+def deleted_bills_by_user(request, account_id):
+    bills = Bill.objects.filter(members__user_id=account_id, members__is_deleted=True).distinct()
     return JsonResponse(UserJoinedBillSerializer(bills, many=True).data, safe=False)
 
 
@@ -71,7 +78,7 @@ def bill_entry_create(request, bill_id):
     account = Account.objects.filter(id=request.data.get("account_id")).first()
     if not account:
         return JsonResponse({"error": "Account not found"}, status=400)
-    if not BillUser.objects.filter(bill=bill, user=account).exists():
+    if not BillUser.objects.filter(bill=bill, user=account, is_deleted=False).exists():
         return JsonResponse({"error": "You are not a member of this bill"}, status=403)
 
     serializer = BillEntrySerializer(data=request.data)
@@ -143,7 +150,7 @@ def add_members(request, bill_id):
     if not isinstance(account_ids, list):
         return JsonResponse({"error": "account_ids must be a list"}, status=400)
     for account in Account.objects.filter(id__in=account_ids):
-        BillUser.objects.get_or_create(bill=bill, user=account)
+        BillUser.objects.update_or_create(bill=bill, user=account, defaults={"is_deleted": False, "deleted_on": None})
     return JsonResponse(BillSerializer(bill).data)
 
 
@@ -153,8 +160,9 @@ def settlement(request, bill_id):
     if not bill:
         return JsonResponse({"error": "Bill not found"}, status=404)
 
-    balances = {member.user_id: Decimal("0.00") for member in bill.members.select_related("user")}
-    names = {member.user_id: member.user.username for member in bill.members.select_related("user")}
+    members = bill.members.filter(is_deleted=False).select_related("user")
+    balances = {member.user_id: Decimal("0.00") for member in members}
+    names = {member.user_id: member.user.username for member in members}
 
     for entry in bill.entries.select_related("user").prefetch_related("splits"):
         balances[entry.user_id] = balances.get(entry.user_id, Decimal("0.00")) + entry.amount
@@ -196,8 +204,16 @@ def settlement(request, bill_id):
 @api_view(["POST"])
 def leave_bills(request, account_id):
     bill_ids = request.data.get("bill_ids", [])
-    deleted_count, _ = BillUser.objects.filter(user_id=account_id, bill_id__in=bill_ids).delete()
-    for bill in Bill.objects.filter(id__in=bill_ids):
-        if not bill.members.exists():
-            bill.delete()
-    return JsonResponse({"detail": f"Removed from {deleted_count} bills"})
+    updated = BillUser.objects.filter(user_id=account_id, bill_id__in=bill_ids, is_deleted=False).update(is_deleted=True, deleted_on=timezone.now())
+    return JsonResponse({"detail": f"Moved {updated} bills to deleted"})
+
+
+@api_view(["POST"])
+def restore_bill(request, account_id, bill_id):
+    membership = BillUser.objects.filter(user_id=account_id, bill_id=bill_id, is_deleted=True).first()
+    if not membership:
+        return JsonResponse({"error": "Deleted bill not found"}, status=404)
+    membership.is_deleted = False
+    membership.deleted_on = None
+    membership.save(update_fields=["is_deleted", "deleted_on"])
+    return JsonResponse({"detail": "Bill restored"})

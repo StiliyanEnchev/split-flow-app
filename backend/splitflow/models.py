@@ -33,13 +33,12 @@ class BillUser(models.Model):
     bill = models.ForeignKey(Bill, on_delete=models.CASCADE, related_name="members")
     user = models.ForeignKey(Account, on_delete=models.CASCADE)
     joined_on = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False)
+    deleted_on = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=("bill", "user"),
-                name="unique_bill_member",
-            ),
+            models.UniqueConstraint(fields=("bill", "user"), name="unique_bill_member"),
         ]
 
 
