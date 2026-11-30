@@ -1,420 +1,209 @@
 import { Link, useParams } from "react-router-dom";
-import { useFetchBillDetails, BillEntry } from "@/services/useFetchBillDetails";
+import { useState } from "react";
+import { useSelector } from "react-redux";
+import { RootState } from "@/store/store";
+import { useFetchBillDetails } from "@/services/useFetchBillDetails";
+import { useSettlement } from "@/services/useSettlement";
+import { useAccounts, useAddBillMembers } from "@/services/useBillMembers";
+import { useCreateBillEntry } from "@/services/useCreateBillEntry";
+import { useEditBillEntry } from "@/services/useEditBillEntry";
+import { useDeleteBillEntry } from "@/services/useDeleteBillEntry";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  ArrowLeft,
-  AlertTriangle,
-  Loader2,
-  Pencil,
-  Check,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCreateBillEntry } from "@/services/useCreateBillEntry";
-import { useDeleteBillEntry } from "@/services/useDeleteBillEntry";
-import { useEditBillEntry } from "@/services/useEditBillEntry";
+import { ArrowLeft, Plus, Trash2, Pencil, Loader2, Users, ReceiptText } from "lucide-react";
 
-const LoadingSpinner = () => (
-  <div className="flex min-h-[400px] w-full items-center justify-center">
-    <Loader2 className="h-16 w-16 animate-spin text-gray-500" />
-  </div>
-);
+function PageError({ message }: { message: string }) {
+  return <div className="p-8 text-red-700">{message}</div>;
+}
 
-const ErrorDisplay = ({ message }: { message: string }) => (
-  <Alert variant="destructive" className="max-w-lg">
-    <AlertTriangle className="h-4 w-4" />
-    <AlertTitle>Error</AlertTitle>
-    <AlertDescription>{message}</AlertDescription>
-  </Alert>
-);
-
-type BillDetailsContentProps = {
-  billId: string;
-};
-
-const BillDetailsContent = ({ billId }: BillDetailsContentProps) => {
-  const [isEditEntryOpen, setIsEditEntryOpen] = useState(false);
-  const [currentEntry, setCurrentEntry] = useState<BillEntry | null>(null);
-  const [editNotes, setEditNotes] = useState("");
-  const [editAmount, setEditAmount] = useState("");
-  const [isAddEntryOpen, setIsAddEntryOpen] = useState(false);
-  const [newNotes, setNewNotes] = useState("");
-  const [newAmount, setNewAmount] = useState("");
-
-  const { mutate: editEntry, isPending: isSavingEntry } =
-    useEditBillEntry(billId);
-  const { mutate: createEntry, isPending: isCreatingEntry } =
-    useCreateBillEntry(billId);
-  const { mutate: deleteEntry, isPending: isDeletingEntry } =
-    useDeleteBillEntry(billId);
-
+export const BillDetailsPage = () => {
+  const { billId = "" } = useParams();
+  const accountId = useSelector((state: RootState) => state.authSlice.userId);
   const { data: bill, isPending, isError, error } = useFetchBillDetails(billId);
+  const { data: settlement } = useSettlement(billId);
+  const { data: accounts = [] } = useAccounts();
+  const addMembers = useAddBillMembers(billId);
+  const createEntry = useCreateBillEntry(billId);
+  const editEntry = useEditBillEntry(billId);
+  const deleteEntry = useDeleteBillEntry(billId);
 
-  if (isPending) {
-    return (
-      <div className="p-8">
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  const [entryOpen, setEntryOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [notes, setNotes] = useState("");
+  const [amount, setAmount] = useState("");
+  const [participantIds, setParticipantIds] = useState<number[]>([]);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [selectedMembers, setSelectedMembers] = useState<number[]>([]);
 
-  if (isError) {
-    return (
-      <div className="p-8">
-        <ErrorDisplay message={error?.message || "Could not find bill."} />
-      </div>
-    );
-  }
+  if (isPending) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-10 w-10 animate-spin" /></div>;
+  if (isError) return <PageError message={error instanceof Error ? error.message : "Could not load bill."} />;
+  if (!bill) return <PageError message="Bill not found." />;
 
-  if (!bill) {
-    return (
-      <div className="p-8">
-        <ErrorDisplay message="Bill not found." />
-      </div>
-    );
-  }
-
-  const totalSpend = bill.entries.reduce(
-    (sum, entry) => sum + Number(entry.amount),
-    0
-  );
-
-  const formattedDate = new Date(bill.created_on).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
-  const handleEditEntryClick = (entry: BillEntry) => {
-    setCurrentEntry(entry);
-    setEditNotes(entry.notes || "");
-    setEditAmount(entry.amount.toString());
-    setIsEditEntryOpen(true);
+  const openNewEntry = () => {
+    setEditingId(null);
+    setNotes("");
+    setAmount("");
+    setParticipantIds(bill.members.map((member) => member.id));
+    setEntryOpen(true);
   };
 
-  const handleSaveEntryEdit = () => {
-    if (!currentEntry) return;
-    const amount = parseFloat(editAmount);
-    if (!editNotes || isNaN(amount)) return;
-
-    editEntry(
-      {
-        entry_id: currentEntry.id.toString(),
-        notes: editNotes,
-        amount: amount,
-      },
-      {
-        onSuccess: () => {
-          setIsEditEntryOpen(false);
-          setCurrentEntry(null);
-        },
-      }
-    );
+  const openEditEntry = (entry: NonNullable<typeof bill>["entries"][number]) => {
+    setEditingId(entry.id);
+    setNotes(entry.notes || "");
+    setAmount(String(entry.amount));
+    setParticipantIds(entry.splits.length ? entry.splits.map((split) => split.user_id) : bill.members.map((member) => member.id));
+    setEntryOpen(true);
   };
 
-  const handleAddEntryClick = () => {
-    setNewNotes("");
-    setNewAmount("");
-    setIsAddEntryOpen(true);
-  };
+  const saveEntry = () => {
+    const parsedAmount = Number(amount);
+    if (!parsedAmount || parsedAmount <= 0 || participantIds.length === 0) return;
 
-  const handleSaveNewEntry = () => {
-    const amount = parseFloat(newAmount);
-    if (!newNotes || isNaN(amount) || amount <= 0) {
-      console.error("Please enter a valid notes and amount.");
-      return;
+    if (editingId) {
+      editEntry.mutate({ entry_id: String(editingId), notes, amount: parsedAmount, participant_ids: participantIds }, {
+        onSuccess: () => setEntryOpen(false),
+      });
+    } else {
+      createEntry.mutate({ notes, amount: parsedAmount, participant_ids: participantIds }, {
+        onSuccess: () => setEntryOpen(false),
+      });
     }
-
-    createEntry(
-      {
-        notes: newNotes,
-        amount: amount,
-      },
-      {
-        onSuccess: () => {
-          setIsAddEntryOpen(false);
-        },
-      }
-    );
   };
 
-  const handleDeleteEntryClick = (entryId: number) => {
-    deleteEntry(entryId.toString());
+  const toggleParticipant = (id: number) => {
+    setParticipantIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
+  };
+
+  const openMembers = () => {
+    setSelectedMembers(bill.members.map((member) => member.id));
+    setMembersOpen(true);
+  };
+
+  const toggleMember = (id: number) => {
+    setSelectedMembers((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
+  };
+
+  const saveMembers = () => {
+    addMembers.mutate(selectedMembers, { onSuccess: () => setMembersOpen(false) });
   };
 
   return (
-    <>
-      <div className="min-h-screen bg-white p-4 md:p-8">
-        <div className="mx-auto max-w-4xl">
-          <Button asChild variant="outline" size="sm" className="mb-4">
-            <Link to="/home">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Home page
-            </Link>
-          </Button>
-
-          <h1 className="mb-2 text-3xl font-bold">{bill.title}</h1>
-          <p className="mb-6 text-lg text-gray-500">{bill.location}</p>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-1">
-              <CardHeader>
-                <CardTitle>Details</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="font-medium text-gray-600">Created by:</span>
-                  <span>{bill.created_by || "Unknown"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-medium text-gray-600">Created on:</span>
-                  <span>{formattedDate}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-medium text-gray-600">Status:</span>
-                  <span
-                    className={`font-medium ${
-                      bill.is_closed ? "text-red-600" : "text-green-600"
-                    }`}
-                  >
-                    {bill.is_closed ? "Closed" : "Open"}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t pt-3">
-                  <span className="text-lg font-bold">Total Spend:</span>
-                  <span className="text-lg font-bold">
-                    ${totalSpend.toFixed(2)}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="lg:col-span-2">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Bill entries</CardTitle>
-                <Button size="sm" onClick={handleAddEntryClick}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add entry
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Description</TableHead>
-                      <TableHead>Added by</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {bill.entries.length > 0 ? (
-                      bill.entries.map((entry) => (
-                        <TableRow key={entry.id}>
-                          <TableCell className="font-medium">
-                            {entry.notes || "No Description"}
-                          </TableCell>
-                          <TableCell>{entry.user || "Unknown User"}</TableCell>
-                          <TableCell className="text-right">
-                            ${Number(entry.amount).toFixed(2)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEditEntryClick(entry)}
-                              aria-label={`Edit entry ${
-                                entry.notes || "No Description"
-                              }`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-red-600 hover:text-red-700"
-                              onClick={() => handleDeleteEntryClick(entry.id)}
-                              disabled={isDeletingEntry}
-                              aria-label={`Delete entry ${
-                                entry.notes || "No Description"
-                              }`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell
-                          colSpan={4}
-                          className="py-8 text-center text-gray-500"
-                        >
-                          No entries have been added to this bill yet.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow>
-                      <TableCell colSpan={2} className="font-bold">
-                        Total
-                      </TableCell>
-                      <TableCell className="text-right font-bold">
-                        ${totalSpend.toFixed(2)}
-                      </TableCell>
-                      <TableCell />
-                    </TableRow>
-                  </TableFooter>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
+    <main className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex items-center justify-between gap-3">
+          <Button asChild variant="outline"><Link to="/home"><ArrowLeft className="mr-2 h-4 w-4" />Back</Link></Button>
+          <Button variant="outline" onClick={openMembers}><Users className="mr-2 h-4 w-4" />People</Button>
         </div>
+
+        <div>
+          <h1 className="text-3xl font-bold">{bill.title}</h1>
+          <p className="text-slate-500">{bill.location}</p>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><ReceiptText className="h-5 w-5" />Bill summary</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex justify-between"><span>Total</span><strong>${Number(bill.spend ?? settlement?.total ?? 0).toFixed(2)}</strong></div>
+              <div className="flex justify-between"><span>People</span><strong>{bill.members.length}</strong></div>
+              <div className="flex justify-between"><span>Expenses</span><strong>{bill.entries.length}</strong></div>
+              <div className="pt-3 border-t">
+                <p className="mb-2 font-medium">Balances</p>
+                {settlement?.balances.map((balance) => (
+                  <div key={balance.account_id} className="flex justify-between text-sm">
+                    <span>{balance.username}</span>
+                    <span className={Number(balance.balance) >= 0 ? "text-green-700" : "text-red-700"}>${balance.balance}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex-row items-center justify-between"><CardTitle>Who owes whom</CardTitle></CardHeader>
+            <CardContent>
+              {settlement?.settlements.length ? (
+                <div className="space-y-2">
+                  {settlement.settlements.map((transfer, index) => (
+                    <div key={`${transfer.from_account_id}-${transfer.to_account_id}-${index}`} className="rounded-lg border p-3 text-sm">
+                      <strong>{transfer.from}</strong> pays <strong>{transfer.to}</strong> <strong>${transfer.amount}</strong>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="text-slate-500">Everyone is settled.</p>}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader className="flex-row items-center justify-between">
+            <CardTitle>Expenses</CardTitle>
+            <Button onClick={openNewEntry}><Plus className="mr-2 h-4 w-4" />Add expense</Button>
+          </CardHeader>
+          <CardContent>
+            {bill.entries.length ? (
+              <div className="space-y-3">
+                {bill.entries.map((entry) => (
+                  <div key={entry.id} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-medium">{entry.notes || "Expense"}</p>
+                      <p className="text-sm text-slate-500">Paid by {entry.user} · Shared by {entry.splits.map((split) => split.username).join(", ") || "everyone"}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <strong>${Number(entry.amount).toFixed(2)}</strong>
+                      {entry.user_id === accountId && <Button variant="ghost" size="icon" aria-label="Edit expense" onClick={() => openEditEntry(entry)}><Pencil className="h-4 w-4" /></Button>}
+                      {entry.user_id === accountId && <Button variant="ghost" size="icon" aria-label="Delete expense" onClick={() => deleteEntry.mutate(String(entry.id))}><Trash2 className="h-4 w-4 text-red-600" /></Button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="py-8 text-center text-slate-500">No expenses yet.</p>}
+          </CardContent>
+        </Card>
       </div>
 
-      <Dialog open={isAddEntryOpen} onOpenChange={setIsAddEntryOpen}>
+      <Dialog open={entryOpen} onOpenChange={setEntryOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add new entry</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="new-notes" className="text-right">
-                Description
-              </Label>
-              <Input
-                id="new-notes"
-                value={newNotes}
-                onChange={(e) => setNewNotes(e.target.value)}
-                className="col-span-3"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="new-amount" className="text-right">
-                Amount
-              </Label>
-              <Input
-                id="new-amount"
-                type="number"
-                value={newAmount}
-                onChange={(e) => setNewAmount(e.target.value)}
-                className="col-span-3"
-                min="0.01"
-                step="0.01"
-              />
+          <DialogHeader><DialogTitle>{editingId ? "Edit expense" : "Add expense"}</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div><Label htmlFor="expense-notes">Description</Label><Input id="expense-notes" value={notes} onChange={(event) => setNotes(event.target.value)} /></div>
+            <div><Label htmlFor="expense-amount">Amount</Label><Input id="expense-amount" type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
+            <div>
+              <Label>Split between</Label>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {bill.members.map((member) => (
+                  <label key={member.id} className="flex cursor-pointer items-center gap-2 rounded border p-2">
+                    <input type="checkbox" checked={participantIds.includes(member.id)} onChange={() => toggleParticipant(member.id)} />
+                    {member.username}
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddEntryOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveNewEntry} disabled={isCreatingEntry}>
-              {isCreatingEntry && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              <Plus className="mr-2 h-4 w-4" />
-              Add entry
-            </Button>
+            <Button variant="outline" onClick={() => setEntryOpen(false)}>Cancel</Button>
+            <Button onClick={saveEntry} disabled={createEntry.isPending || editEntry.isPending || participantIds.length === 0}>Save expense</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={isEditEntryOpen}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) {
-            setIsEditEntryOpen(false);
-            setCurrentEntry(null);
-          }
-        }}
-      >
+      <Dialog open={membersOpen} onOpenChange={setMembersOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit entry</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="notes" className="text-right">
-                Description
-              </Label>
-              <Input
-                id="notes"
-                value={editNotes}
-                onChange={(e) => setEditNotes(e.target.value)}
-                className="col-span-3"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="amount" className="text-right">
-                Amount
-              </Label>
-              <Input
-                id="amount"
-                type="number"
-                value={editAmount}
-                onChange={(e) => setEditAmount(e.target.value)}
-                className="col-span-3"
-                min="0.01"
-                step="0.01"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Added by</Label>
-              <span className="col-span-3 text-sm text-gray-500">
-                {currentEntry?.user || "Unknown"}
-              </span>
-            </div>
+          <DialogHeader><DialogTitle>Add or remove people</DialogTitle></DialogHeader>
+          <div className="grid gap-2">
+            {accounts.map((account) => (
+              <label key={account.id} className="flex cursor-pointer items-center gap-2 rounded border p-2">
+                <input type="checkbox" checked={selectedMembers.includes(account.id)} onChange={() => toggleMember(account.id)} />
+                <span><strong>{account.username}</strong><span className="block text-sm text-slate-500">{account.email}</span></span>
+              </label>
+            ))}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditEntryOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveEntryEdit} disabled={isSavingEntry}>
-              {isSavingEntry && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              <Check className="mr-2 h-4 w-4" />
-              Save changes
-            </Button>
-          </DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setMembersOpen(false)}>Cancel</Button><Button onClick={saveMembers} disabled={addMembers.isPending}>Save people</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </main>
   );
-};
-
-export const BillDetailsPage = () => {
-  const { billId } = useParams<{ billId: string }>();
-
-  if (!billId) {
-    return (
-      <div className="p-8">
-        <ErrorDisplay message="No bill ID provided." />
-      </div>
-    );
-  }
-
-  return <BillDetailsContent billId={billId} />;
 };
