@@ -2,11 +2,31 @@
 
 SplitFlow is a full-stack expense-sharing application built with Django REST Framework and React. It supports bills, shared expenses, member balances, and settlement suggestions.
 
-## Screenshot
+## Screenshots
 
 ### Welcome page
 
 <img width="900" alt="SplitFlow welcome page with login and sign-up options" src="https://github.com/user-attachments/assets/dc471304-f8cf-4e04-aabe-3ffe48b7c6b5" />
+
+| Edit expense | Login |
+|:---:|:---:|
+| **Edit expense**<br><img width="320" alt="Edit expense form with description, amount, and split participants" src="https://github.com/user-attachments/assets/d1249103-2bad-46a5-be8c-a5245f9737e9" /> | **Login**<br><img width="320" alt="SplitFlow login form" src="https://github.com/user-attachments/assets/db48c2d2-9ad1-4f06-978b-2b7658135b96" /> |
+
+| Deleted bills | Bills dashboard |
+|:---:|:---:|
+| **Deleted bills**<br><img width="320" alt="Deleted bills with a restore option" src="https://github.com/user-attachments/assets/e177b92f-a5b8-4807-be15-e3d72c3412ee" /> | **Bills dashboard**<br><img width="320" alt="SplitFlow bills dashboard screenshot" src="https://github.com/user-attachments/assets/7156d8b9-b808-44e3-9b8f-3ac3bae4fdba" /> |
+
+| Dashboard | Bill details |
+|:---:|:---:|
+| **Dashboard**<br><img width="320" alt="SplitFlow dashboard screenshot" src="https://github.com/user-attachments/assets/347b5972-b16c-424e-bdc1-065ee14acb0a" /> | **Bill details**<br><img width="320" alt="SplitFlow bill details screen" src="https://github.com/user-attachments/assets/97e75221-c9c8-4231-91e4-2facce6c7216" /> |
+
+| Expense editor | Restore bill |
+|:---:|:---:|
+| **Expense editor**<br><img width="320" alt="Expense form for updating a shared expense" src="https://github.com/user-attachments/assets/619795ff-c3b9-4971-ae2d-7ea434bb7529" /> | **Restore bill**<br><img width="320" alt="Deleted bill card with restore action" src="https://github.com/user-attachments/assets/c42de11a-3ec0-47df-bf52-c51a843015ec" /> |
+
+| Bill interface | Expense and bill view |
+|:---:|:---:|
+| **Bill interface**<br><img width="320" alt="SplitFlow expense and bill interface" src="https://github.com/user-attachments/assets/56331f71-ec8d-43e0-ae57-239013e55af5" /> | **Expense and bill view**<br><img width="320" alt="SplitFlow expense and bill interface" src="https://github.com/user-attachments/assets/619795ff-c3b9-4971-ae2d-7ea434bb7529" /> |
 
 ## Tech stack
 
